@@ -814,6 +814,7 @@ defmodule AshPostgres.DataLayer do
   def can?(_, :sort), do: true
   def can?(_, :distinct_sort), do: true
   def can?(_, :distinct), do: true
+  def can?(_, {:filter, :after_distinct}), do: true
   def can?(_, {:sort, _}), do: true
   def can?(_, :through_relationship), do: true
   def can?(_, _), do: false
@@ -5061,7 +5062,20 @@ defmodule AshPostgres.DataLayer do
   end
 
   @impl true
-  def filter(query, filter, resource, opts \\ []) do
+  def filter(query, filter, resource, opts \\ [])
+
+  def filter(
+        %{__ash_bindings__: %{distinct?: true}, distinct: %{}} = query,
+        filter,
+        resource,
+        opts
+      ) do
+    with {:ok, query} <- AshSql.Distinct.wrap(query, resource) do
+      filter(query, filter, resource, opts)
+    end
+  end
+
+  def filter(query, filter, resource, opts) do
     query = maybe_subquery_upgrade(query, {:filter, filter})
     used_aggregates = Ash.Filter.used_aggregates(filter, [])
 

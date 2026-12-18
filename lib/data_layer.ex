@@ -940,6 +940,13 @@ defmodule AshPostgres.DataLayer do
             resource
           )
         )
+        |> then(fn results ->
+          if query.__ash_bindings__.context[:data_layer][:combination_of_queries?] do
+            Enum.map(results, &Map.merge(%{aggregates: %{}, calculations: %{}}, &1))
+          else
+            results
+          end
+        end)
         |> AshSql.Query.remap_mapped_fields(query)
         |> then(fn results ->
           if query.__ash_bindings__.context[:data_layer][:combination_of_queries?] do

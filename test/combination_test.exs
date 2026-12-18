@@ -59,6 +59,23 @@ defmodule AshPostgres.CombinationTest do
                |> Ash.read!()
                |> Enum.map(&{&1.title, &1.count_of_comments})
     end
+
+    test "loading a calculation that reads an aggregate inline on a combination query" do
+      post = Ash.Seed.seed!(Post, %{title: "a"})
+      Ash.Seed.seed!(AshPostgres.Test.Comment, %{title: "comment", post_id: post.id, likes: 3})
+      Ash.Seed.seed!(Post, %{title: "b"})
+
+      assert [{"a", 3}, {"b", nil}] =
+               Post
+               |> Ash.Query.sort(title: :asc)
+               |> Ash.Query.load(:max_comment_likes_calc)
+               |> Ash.Query.combination_of([
+                 Ash.Query.Combination.base(filter: expr(title == "a")),
+                 Ash.Query.Combination.union_all(filter: expr(title == "b"))
+               ])
+               |> Ash.read!()
+               |> Enum.map(&{&1.title, &1.max_comment_likes_calc})
+    end
   end
 
   describe "combinations in actions" do
